@@ -1,17 +1,25 @@
-# Vitra 2.0 • Midnight Forest
+# Vitra 3.0.0 • Midnight Forest
 
-[English](README.en.md) · [Baixar para Windows 11 x64](https://github.com/Mar-ce-lo01/Vitra/releases/latest) · [Licença MIT](LICENSE)
+[English](README.en.md) · [Baixar para Windows 11 x64](https://github.com/Mar-ce-lo01/Vitra/releases/latest/download/Vitra-Setup-x64.exe) · [Licença MIT](LICENSE)
 
 ![Midnight Forest](SoundFlow/Assets/MidnightForest.png)
 
-O Vitra é a atualização do SoundFlow para Windows 11 x64. O mesmo aplicativo organiza músicas e vídeos locais, baixa mídias autorizadas e reproduz os arquivos sem internet. A interface é nativa em português do Brasil.
+Organize músicas e vídeos no Windows 11, crie playlists e retome vídeos de onde parou. O Vitra 3.0.0 traz destinos independentes para MP3 e MP4, o painel **Em reprodução** e atualizações pelo GitHub. A interface está em português do Brasil e a reprodução local funciona offline.
+
+[Site oficial](https://mar-ce-lo01.github.io/Vitra/) · [Instalador completo offline](https://github.com/Mar-ce-lo01/Vitra/releases/download/v3.0.0/Vitra-Setup-Offline-x64.exe) · [SHA-256](https://github.com/Mar-ce-lo01/Vitra/releases/download/v3.0.0/SHA256SUMS.txt) · [Notas e limitações](NOTAS-3.0.0.md)
 
 ## Instalar ou atualizar
 
+Escolha apenas um instalador. O botão **Baixar** aponta para a versão estável mais recente. Para instalar o 3.0.0 sem internet, use **Vitra-Setup-Offline-x64.exe**. Confira o SHA-256 da mesma versão e guarde uma cópia do perfil e das mídias antes da atualização.
+
 1. Feche a versão aberta. Se ela estiver minimizada na bandeja, use **Sair** no ícone do aplicativo.
-2. Abra **Vitra-Setup-x64.exe**. Uma instalação reconhecida do SoundFlow ou Vitra oferece **Atualizar** na mesma pasta. Numa instalação nova, aceite a pasta sugerida ou use **Alterar** para escolher onde criar a pasta Vitra.
+2. Abra o instalador escolhido. Uma instalação reconhecida do SoundFlow ou Vitra oferece **Atualizar** na mesma pasta. Numa instalação nova, aceite a pasta sugerida ou use **Alterar** para escolher onde criar a pasta Vitra.
 3. Escolha se quer o atalho da área de trabalho. O instalador cria o atalho do menu Iniciar. Clique em **Instalar** ou **Atualizar** e abra o Vitra.
-4. Em **Configurações**, confira as duas pastas da biblioteca. O índice é atualizado automaticamente. A primeira leitura de uma coleção grande pode levar alguns minutos.
+4. No primeiro uso, siga o guia para escolher as pastas de músicas e vídeos. Também é possível escolhê-las em **Início** ou **Configurações**. O índice é atualizado automaticamente. A primeira leitura de uma coleção grande pode levar alguns minutos.
+
+Para passar do Vitra 2.0 ao 3.0.0, use o instalador uma vez. O guia respeita perfis existentes. Para versões futuras compatíveis, consulte as atualizações em **Configurações**. A instalação automática começa desativada. O Vitra aguarda o término das atividades e reinicia para aplicar a troca.
+
+Depois de uma atualização interna compatível, a opção de restauração usa a cópia local anterior. Se a nova versão falhar ao abrir, o auxiliar tenta reverter a troca. Em caso de interrupção, feche o aplicativo e execute **Vitra.Recovery.exe** na pasta de instalação. A recuperação exige uma cópia íntegra e um banco compatível. A instalação inicial do 3.0.0 sobre o 2.0 não cria uma opção de retorno permanente ao 2.0.
 
 A instalação é por usuário. O instalador público baixa yt-dlp, FFmpeg e FFprobe diretamente dos distribuidores e confere o SHA-256. Reserve cerca de 143 MB de transferência. Depois disso, a reprodução local funciona offline. A reprodução usa os componentes do Windows 11 padrão. Nenhuma instalação separada de Python, VLC, SDK ou runtime é necessária nesse ambiente. Em edições N podem faltar os recursos de mídia do Windows. O executável e o instalador não têm assinatura digital.
 
@@ -20,7 +28,10 @@ A instalação é por usuário. O instalador público baixa yt-dlp, FFmpeg e FFp
 - Uma instalação anterior reconhecida por `soundflow.install` mantém a pasta existente, inclusive `%LOCALAPPDATA%\Programs\SoundFlow`. Instalações novas sugerem `%LOCALAPPDATA%\Programs\Vitra`. O registro de desinstalação por usuário conserva a chave interna SoundFlow.
 - A edição instalada e o executável da pasta `dist` usam `%LOCALAPPDATA%\SoundFlow\soundflow.sqlite`. O Vitra adiciona tabelas ao banco existente para vídeos e transferências. O histórico antigo continua disponível em **Downloads → Histórico**. A lista de recentes é alimentada pela fila do Vitra.
 - Para fazer uma cópia pessoal de segurança, feche o aplicativo e copie a pasta inteira indicada em **Configurações → Dados e registros**. Guarde também as pastas de mídia. Alterar a pasta da biblioteca mantém os arquivos no local original.
-- Para remover o programa use **Configurações do Windows → Aplicativos → Aplicativos instalados → Vitra → Desinstalar** ou **Remover** no instalador. O desinstalador confere os arquivos do pacote por SHA-256 e preserva mídia, dados de usuário e arquivos modificados.
+- Para remover o programa, conclua ou pause os downloads e feche o Vitra. Se a janela ficar na bandeja, clique com o botão direito no ícone e escolha **Sair**. Use **Configurações do Windows → Aplicativos → Aplicativos instalados → Vitra → Desinstalar** ou **Remover** no instalador.
+- Por padrão, saem o programa, os atalhos e as cópias de recuperação reconhecidas. O perfil e as mídias ficam. Reinstalar com o mesmo perfil mantém as preferências e não repete o guia concluído.
+- **Apagar também meu perfil local** exclui permanentemente configurações, histórico, fila, playlists, favoritos, índices, ferramentas privadas e caches reconhecidos. Na próxima instalação o guia volta. Essa opção sozinha não apaga os arquivos das bibliotecas.
+- Para apagar arquivos de mídia ou parciais, abra a lista opcional, marque cada arquivo desejado e confira os caminhos antes de confirmar. A lista pode conter originais pessoais. **A exclusão é permanente e não passa pela Lixeira.** Pastas inteiras, destinos de rede, links, arquivos ausentes e itens não selecionados não são limpos por essa lista.
 
 ### Executar diretamente ou usar o ZIP portátil
 
@@ -42,11 +53,13 @@ Para usar a biblioteca do perfil sem registrar uma instalação, abra `dist\Vitr
 | Simultâneos e velocidade | De 1 a 4 itens. O limite em KiB/s vale por transferência. Zero libera a velocidade. |
 | Duplicatas | Ignorar existentes ou criar uma cópia numerada. Arquivos existentes são preservados. |
 
-As pastas padrão são `%USERPROFILE%\Music` e `%USERPROFILE%\Videos\Videos`. Os padrões acompanham o perfil do Windows. As escolhas anteriores têm prioridade e as pastas ausentes são criadas na inicialização. Use **Abrir pasta** nas configurações para localizar os arquivos.
+Cada formato guarda seu destino. Alternar entre MP3 e MP4 preserva o link. Se a pasta estiver ausente ou sem permissão de escrita, escolha uma pasta disponível antes de baixar. Use **Abrir pasta** nas configurações para localizar os arquivos.
 
 Baixe somente conteúdo próprio ou autorizado. A disponibilidade de cada endereço depende da fonte e do yt-dlp. O Vitra não pede senhas, não importa cookies do navegador e não contorna DRM ou controles de acesso. O título, a duração, a imagem, a resolução, o tamanho e as informações de progresso dependem dos dados fornecidos. Tamanhos com ≈ são estimativas.
 
 ## Ouvir e assistir
+
+O botão ao lado do volume abre ou recolhe o painel **Em reprodução**. Ele abre automaticamente na primeira reprodução de um perfil novo e lembra sua escolha. Os controles do painel e da barra inferior compartilham a mesma sessão.
 
 **Músicas** reúne pesquisa, ordenação, filtros, favoritas e playlists. **Importar** copia os arquivos selecionados para a biblioteca e preserva os originais. **Abrir músicas**, Ctrl+O e arrastar para a janela reproduzem arquivos sem copiá-los. A barra de reprodução continua ativa ao navegar. Há fila, busca na faixa, volume, mudo, aleatório e repetição da fila ou da faixa. Quando o Windows disponibiliza uma sessão de mídia, o Vitra publica a faixa e atende aos comandos de reprodução.
 
@@ -83,6 +96,6 @@ Para compilar só o aplicativo use `.\build.ps1`. Para criar os pacotes e verifi
 
 ## Publicação e contribuições
 
-Para gerar o instalador público, execute .\build.ps1 e depois .\packaging\Public.ps1. O resultado fica em dist\public. Os pacotes gerados com -Package são para uso local e incluem componentes de terceiros.
+Para gerar o instalador público, execute .\build.ps1 e depois .\packaging\Public.ps1. O resultado fica em dist\public. O instalador completo produzido com -Package inclui componentes de terceiros. Na release 3.0.0 ele recebe o nome Vitra-Setup-Offline-x64.exe.
 
 Faça um fork, crie um branch e envie um pull request para main. Descreva o problema, a mudança e como testou. Evite incluir dados pessoais, mídias ou binários. O código do Vitra usa a licença MIT. Os componentes externos mantêm suas próprias licenças.

@@ -87,7 +87,7 @@ namespace SoundFlow
         {
             using(var client=new HttpClient{Timeout=TimeSpan.FromSeconds(25)})
             {
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("Vitra/2.0");
+                client.DefaultRequestHeaders.UserAgent.ParseAdd(VitraVersion.UserAgent);
                 var tag=Json.Parse(await client.GetStringAsync("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest")).Text("tag_name");
                 var ff=(await client.GetStringAsync(FFBase+".ver")).Trim();
                 token.ThrowIfCancellationRequested();
@@ -103,7 +103,7 @@ namespace SoundFlow
             {
                 using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(15) })
                 {
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd("Vitra/2.0");
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd(VitraVersion.UserAgent);
                     string manifest;
                     using (var sums = await client.GetAsync(yt ? YtBase + "SHA2-256SUMS" : FFBase + ".sha256", token))
                     {

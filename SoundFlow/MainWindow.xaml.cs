@@ -45,6 +45,7 @@ namespace SoundFlow
             store = new Store();
             vm = new Shell(store,tools,new Library(tools,store,processes),new Downloads(tools,processes,store),new Player(tools,processes));
             DataContext = vm;
+            vm.CloseForUpdate=()=>{forceExit=true;Close();};
             SizeChanged += (s,e) => ResizeHeader(ActualWidth / scale);
             StateChanged += (s,e) => {
                 Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness();
@@ -55,7 +56,22 @@ namespace SoundFlow
                     try { mediaControls=new MediaControls(new WindowInteropHelper(this).Handle,vm); }
                     catch(Exception ex) { Paths.Log(ex); }
                 SetUpTray();
-                await vm.Initialize();
+                bool trial=App.Trial!=null;
+                if(trial || App.Restored)vm.RestoreSession();
+                var initialize=vm.Initialize();
+                if(trial)
+                {
+                    IsEnabled=false;
+                    await Dispatcher.InvokeAsync(()=>UpdateLayout(),DispatcherPriority.ApplicationIdle);
+                    if(!vm.Tools.Ready)throw new InvalidOperationException("Ferramentas ausentes.");
+                    using(var ready=System.Threading.EventWaitHandle.OpenExisting("Local\\Vitra-"+App.Trial))ready.Set();
+                    for(int i=0;i<100 && vm.recovery.Pending;i++)await Task.Delay(100);
+                    if(vm.recovery.Pending){forceExit=true;Close();return;}
+                    App.Trial=null;IsEnabled=true;
+                }
+                if(trial || App.Restored)store.Set("updateSession","");
+                await initialize;
+                await vm.StartUpdates(trial || App.Restored);
             };
             vm.Cinema.PropertyChanged+=(s,e)=>{
                 if(e.PropertyName=="" || e.PropertyName=="Active")
@@ -72,6 +88,20 @@ namespace SoundFlow
             StateChanged+=(s,e)=>{if(WindowState==WindowState.Minimized && vm.ToTray && tray!=null)HideToTray();};
             Closing += OnClosing;
             Closed += (s,e) => { controls.Stop(); if(mediaControls!=null)mediaControls.Dispose(); if(tray!=null)tray.Dispose(); vm.Dispose(); store.Dispose(); };
+        }
+
+        void PlayerAreaSize(object sender,SizeChangedEventArgs e)
+        {
+            double width=e.NewSize.Width;
+            NowPanel.Width=Math.Max(228,Math.Min(400,Math.Min((width+226)*.26,width-670)));
+        }
+
+        void PageSpaceSize(object sender,SizeChangedEventArgs e)
+        {
+            // Keep the existing pages usable at the minimum window size without covering them.
+            double scale=Math.Min(1,Math.Max(.70,e.NewSize.Width/670));
+            PageContent.LayoutTransform=scale==1?System.Windows.Media.Transform.Identity:
+                new System.Windows.Media.ScaleTransform(scale,scale);
         }
 
         public void ResizeHeader(double width)

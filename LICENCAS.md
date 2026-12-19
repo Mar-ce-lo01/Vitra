@@ -1,6 +1,6 @@
-# Vitra 2.0 • Componentes e licenças
+# Vitra 3.0.0 • Componentes e licenças
 
-O Vitra chama programas de mídia independentes por meio da linha de comando, sem janelas de terminal. O código do Vitra é MIT. O instalador público obtém os programas externos diretamente dos distribuidores ao instalar. O pacote offline de uso local inclui os binários x64 abaixo sem alterações. Os documentos originais ficam na subpasta `tools`.
+O Vitra chama programas de mídia independentes por meio da linha de comando, sem janelas de terminal. O código do Vitra é MIT. O instalador público obtém os programas externos diretamente dos distribuidores ao instalar. O instalador completo offline inclui os binários x64 abaixo sem alterações. Os documentos originais ficam na subpasta `tools`.
 
 ## yt-dlp 2026.12.12
 

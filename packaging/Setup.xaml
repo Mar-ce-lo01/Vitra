@@ -4,15 +4,18 @@
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="bg" Padding="{TemplateBinding Padding}" CornerRadius="8" Background="{TemplateBinding Background}"><ContentPresenter HorizontalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Opacity" Value=".8"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   </Window.Resources>
   <StackPanel Margin="30">
-    <TextBlock Text="Vitra 2.0" FontWeight="Bold" FontSize="30" Foreground="#79F2BC"/>
+    <TextBlock x:Name="VersionLabel" FontWeight="Bold" FontSize="30" Foreground="#79F2BC"/>
     <TextBlock Text="Instalação para este usuário" Margin="0,17,0,7" FontSize="18" FontWeight="SemiBold"/>
     <DockPanel Margin="0,3,0,10">
       <Button DockPanel.Dock="Right" x:Name="BrowseButton" Content="Alterar"/>
       <TextBlock x:Name="PathLabel" Foreground="#BED2CA" TextWrapping="Wrap" VerticalAlignment="Center"/>
     </DockPanel>
     <CheckBox Foreground="White" Margin="0,9,0,3" x:Name="Desktop" IsChecked="True" Content="Criar atalho na área de trabalho"/>
-    <TextBlock Margin="0,5,0,0" TextWrapping="Wrap" Foreground="#79F2BC" x:Name="Status"/>
-    <TextBlock Margin="0,17,0,24" Text="Inclui as ferramentas de áudio e vídeo e um atalho no menu Iniciar. Remova o Vitra em Aplicativos instalados do Windows. Seus arquivos e preferências serão mantidos." TextWrapping="Wrap"/>
+    <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" Foreground="#79F2BC" x:Name="Status" AutomationProperties.LiveSetting="Polite"/>
+    <ProgressBar x:Name="Activity" Height="8" Margin="0,8,0,0" Visibility="Collapsed"
+                 Background="#28403C" Foreground="#79F2BC" BorderThickness="0"
+                 AutomationProperties.LabeledBy="{Binding ElementName=Status}"/>
+    <TextBlock Margin="0,17,0,24" Text="Inclui as ferramentas de áudio e vídeo e um atalho no menu Iniciar. Em Aplicativos instalados do Windows, você pode remover apenas o programa ou escolher os dados a apagar." TextWrapping="Wrap"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <Button x:Name="RemoveButton" Content="Remover"/>
       <Button x:Name="CancelButton" Content="Cancelar"/>

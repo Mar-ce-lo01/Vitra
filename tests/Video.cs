@@ -69,7 +69,7 @@ static partial class Tests
             using(var vm=new Shell(db,tools,new Library(tools,db,runner),d,new Player(tools,runner)))
             {
                 test.DataContext=vm;
-                await vm.SwitchVideoFolder(folder); vm.IsVideo=true; vm.Parallel=2;
+                Directory.CreateDirectory(folder); await vm.SwitchVideoFolder(folder); vm.IsVideo=true; vm.Parallel=2;
                 vm.Link="https://example.org/video.mp4";
                 await vm.InspectAsync();
                 Check(vm.Entries.Count==1 && vm.IsVideo && vm.Destination==folder,"Consulta de vídeo real com mídia sintética do próprio teste");

@@ -1,4 +1,4 @@
-# Vitra • Midnight Forest
+# Vitra 3.0.0 • Midnight Forest
 
 [Português](README.md) · [Windows x64 releases](https://github.com/Mar-ce-lo01/Vitra/releases)
 
@@ -8,11 +8,15 @@ Vitra is a native Windows 11 music and video library. Download authorized media,
 
 ## Installation
 
-1. Download **Vitra-Setup-x64.exe** from [Releases](https://github.com/Mar-ce-lo01/Vitra/releases/latest). Close any running copy of Vitra or SoundFlow.
+1. Download **Vitra-Setup-x64.exe** from [the latest stable release](https://github.com/Mar-ce-lo01/Vitra/releases/latest/download/Vitra-Setup-x64.exe). For offline installation, choose [Vitra-Setup-Offline-x64.exe](https://github.com/Mar-ce-lo01/Vitra/releases/download/v3.0.0/Vitra-Setup-Offline-x64.exe) instead. Close any running copy of Vitra or SoundFlow.
 2. Choose **Instalar** or **Atualizar**. The public installer needs internet access to fetch about 143 MB of pinned third-party tools. It checks SHA-256 before installation. The installer is unsigned.
-3. Open **Configurações** to choose your music and video folders. Playback works offline on standard Windows 11. N editions may need Microsoft's media components.
+3. Use the first-run guide or **Início** to choose separate audio and video folders. Playback works offline on standard Windows 11. N editions may need Microsoft's media components.
 
-Vitra keeps the existing SoundFlow profile and SQLite database. Uninstalling preserves personal media and settings. Back up your media folders and the profile before switching computers.
+Upgrade from 2.0 using the installer once. Existing profiles skip the guide. Future compatible updates can be installed from **Configurações**. Automatic updates are off by default. Rollback requires a compatible backup from an in-app update. Installing 3.0.0 over 2.0 does not create a permanent 2.0 rollback point.
+
+The button next to volume toggles the synchronized **Em reprodução** panel. New profiles open it on first playback. Vitra remembers your choice.
+
+Vitra keeps the existing SoundFlow profile and SQLite database. Exit Vitra from the tray before uninstalling. By default the uninstaller keeps your media and settings and removes the program and recognized recovery copies. Erasing the profile also removes playlists, history, private tools and caches and brings back the first-run guide. Media deletion requires a separate selection and confirmation. Review every path, including any original files. Deletion is permanent and bypasses the Recycle Bin.
 
 ## Using Vitra
 

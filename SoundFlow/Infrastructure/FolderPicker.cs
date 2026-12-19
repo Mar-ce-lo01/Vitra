@@ -38,7 +38,7 @@ namespace SoundFlow
             void GetParent(out IShellItem parent);
             void GetDisplayName(uint sigdn,[MarshalAs(UnmanagedType.LPWStr)]out string name);
         }
-        public static string Pick()
+        public static string Pick(bool video)
         {
             var dialog = (IDialog)new FileOpenDialog();
             try
@@ -46,7 +46,7 @@ namespace SoundFlow
                 uint flags;
                 dialog.GetOptions(out flags);
                 dialog.SetOptions(flags | 0x20 | 0x40 | 0x800);
-                dialog.SetTitle("Pasta de músicas e downloads");
+                dialog.SetTitle(video?"Escolher pasta de vídeos":"Escolher pasta de músicas");
                 dialog.SetOkButtonLabel("Usar esta pasta");
                 int result = dialog.Show(new WindowInteropHelper(Application.Current.MainWindow).Handle);
                 if (result == unchecked((int)0x800704C7)) return null;

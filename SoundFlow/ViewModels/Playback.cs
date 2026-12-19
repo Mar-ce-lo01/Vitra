@@ -21,7 +21,17 @@ namespace SoundFlow
         double position, duration;
         double beforeMute = .65;
         Track current;
-        public Track Current { get { return current; } private set { Change(ref current,value); Notify("HasCurrent"); Notify("NowTitle"); Notify("NowArtist"); } }
+        public Track Current { get { return current; } private set { Change(ref current,value); Notify("HasCurrent"); Notify("NowTitle"); Notify("NowArtist"); Notify("PanelOpen"); Notify("PanelHint"); } }
+        string panelPreference;
+        public bool PanelOpen { get { return HasCurrent && panelPreference=="open"; } }
+        public string PanelHint { get { return PanelOpen?"Recolher painel de reprodução":"Mostrar painel de reprodução"; } }
+        public ICommand TogglePanel { get; private set; }
+        void SetPanel(bool open)
+        {
+            panelPreference=open?"open":"closed";
+            Notify("PanelOpen");Notify("PanelHint");
+            db.Set("playerPanel",panelPreference);
+        }
         public bool HasCurrent { get { return Current!=null; } }
         public string NowTitle { get { return Current == null ? "Nenhuma música" : Current.Title; } }
         public string NowArtist { get { return Current == null ? "Escolha uma faixa" : Current.Artist; } }
@@ -31,8 +41,16 @@ namespace SoundFlow
             set { player.Volume = Math.Max(0, Math.Min(1,value)); Notify(); Notify("VolumeIcon"); }
         }
         public string VolumeIcon { get { return Volume == 0 ? "\uE74F" : "\uE767"; } }
-        public bool Playing { get { return playing; } private set { playing = value; Notify(); Notify("PlayIcon"); } }
-        public bool Opening { get { return opening; } private set { Change(ref opening,value); Notify("PlayIcon"); } }
+        public bool Playing
+        {
+            get { return playing; }
+            private set
+            {
+                playing=value;Notify();Notify("PlayIcon");
+                if(value && HasCurrent && panelPreference=="first")SetPanel(true);
+            }
+        }
+        public bool Opening { get { return opening; } private set { if(Change(ref opening,value)){Notify("PlayIcon");CommandManager.InvalidateRequerySuggested();} } }
         public string PlayIcon { get { return Opening ? "\uE895" : Playing ? "\uE769" : "\uE768"; } }
         public double Position
         {
@@ -73,6 +91,8 @@ namespace SoundFlow
         void SetupPlayer(IPlayer audio)
         {
             player = audio;
+            panelPreference=db.Get("playerPanel","closed");
+            TogglePanel=Do(p=>SetPanel(!PanelOpen),()=>HasCurrent);
             Volume = Display.Number(db.Get("volume","0.65"));
             Queue = new ObservableCollection<Track>();
             Queue.CollectionChanged += (s,e) => Notify("HasQueue");
@@ -81,6 +101,7 @@ namespace SoundFlow
                 {
                     loaded = true; Opening = false;
                     if (player.Duration > 0) Duration = player.Duration;
+                    if(resumeAt>0){Position=resumeAt;resumeAt=0;}
                     if (Cinema==null || !Cinema.Active) { player.Play(); Playing = true; }
                     db.Record("Reproduzida",Current.Title,Current.FileName);
                     RefreshHistory();
@@ -146,6 +167,7 @@ namespace SoundFlow
 
         public async Task ImportFiles(string[] paths)
         {
+            if(!ValidateFolder(false,Folder))return;
             string folder=Path.GetFullPath(Folder).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
             var token=life.Token;
             int copied=0,failed=0;
@@ -236,6 +258,7 @@ namespace SoundFlow
         }
         void Start(Track t)
         {
+            if(Current!=t)resumeAt=0;
             if (Cinema!=null && Cinema.Active) Cinema.Close();
             Current = t;
             Playing = loaded = false;

@@ -92,7 +92,9 @@ namespace SoundFlow
                             int last = msg.LastIndexOf("ERROR:", StringComparison.Ordinal);
                             if (last >= 0) msg = msg.Substring(last);
                             if (msg.Length > 800) msg = msg.Substring(msg.Length - 800);
-                            throw new IOException(Path.GetFileNameWithoutExtension(executable) + " · " + (msg.Length > 0 ? msg : "código " + proc.ExitCode));
+                            var failure=new IOException(Path.GetFileNameWithoutExtension(executable) + " · " + (msg.Length > 0 ? msg : "código " + proc.ExitCode));
+                            failure.Data["ExitCode"]=proc.ExitCode;
+                            throw failure;
                         }
                         return output.ToString().Trim();
                     }

@@ -101,6 +101,7 @@ namespace SoundFlow
 
         public async Task<string> Download(Job job, IProgress<Action> changes)
         {
+            job.DownloadStep="Preparação";
             if (!tools.Ready) throw new InvalidOperationException("Confira as ferramentas em Configurações.");
             var token = job.Stop.Token;
             var entry = job.Source;
@@ -111,10 +112,12 @@ namespace SoundFlow
             string dest = Path.Combine(job.Folder, stem + ext);
             if (!job.Rename && (File.Exists(known) || File.Exists(dest)))
             { job.Output = File.Exists(known) ? known : dest; return "Já existe"; }
+            job.DownloadStep="Pasta de destino";
             Directory.CreateDirectory(job.Folder);
             if ((new DirectoryInfo(job.Folder).Attributes & FileAttributes.ReparsePoint) != 0 && !string.IsNullOrEmpty(entry.Playlist))
                 throw new IOException("A subpasta da playlist é um link. Escolha outra pasta.");
             CheckSpace(job);
+            job.DownloadStep="Pasta temporária";
             string stage = Stage(job);
             Directory.CreateDirectory(stage);
             if ((new DirectoryInfo(stage).Attributes & FileAttributes.ReparsePoint)!=0) throw new IOException("Pasta temporária inválida.");
@@ -133,6 +136,7 @@ namespace SoundFlow
                     "--write-thumbnail","-o","source.%(ext)s","--",link });
                 string source = null;
                 Dictionary<string,object> meta = null;
+                job.DownloadStep="Transferência (yt-dlp)";
                 await run.Run(tools.Yt, args, token, line =>
                 {
                     if (line.StartsWith("SF|")) Report(job, line, changes);
@@ -144,6 +148,7 @@ namespace SoundFlow
                     if (line.StartsWith("FILE")) source = Path.Combine(stage, Path.GetFileName(line.Substring(4)));
                 },stage).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
+                job.DownloadStep="Arquivo recebido";
                 if (!File.Exists(source)) throw new IOException("O yt-dlp não entregou o arquivo de mídia.");
                 changes.Report(() => { job.State = "Convertendo"; job.Info = job.Format; });
                 string cover = Directory.GetFiles(stage).FirstOrDefault(f => new[] { ".jpg",".jpeg",".png",".webp",".avif" }.Contains(Path.GetExtension(f).ToLowerInvariant()));
@@ -156,17 +161,21 @@ namespace SoundFlow
                     ? Path.Combine(temp,"Vitra-"+Guid.NewGuid().ToString("N")+ext) : converted;
                 try
                 {
+                    job.DownloadStep="Conversão (FFmpeg)";
                     if (job.Video) await ConvertVideo(job,source,encodePath,token).ConfigureAwait(false);
                     else await ConvertAudio(source, encodePath, cover, job.Format, job.Rate, meta, entry, token).ConfigureAwait(false);
                     token.ThrowIfCancellationRequested();
+                    job.DownloadStep="Gravação temporária";
                     if(encodePath!=converted)File.Move(encodePath,converted);
                 }
                 finally { if(encodePath!=converted)Paths.RemoveTemp(encodePath); }
+                job.DownloadStep="Validação (FFprobe)";
                 string probe = await run.Run(tools.Probe, new[] { "-v","error","-select_streams",job.Video?"v:0":"a:0",
                     "-show_entries",job.Video?"stream=height":"stream=codec_name","-of","csv=p=0",converted },token).ConfigureAwait(false);
                 if (string.IsNullOrWhiteSpace(probe)) throw new InvalidDataException("Não foi possível validar a mídia convertida.");
                 if (job.Video) job.ActualHeight=(int)Display.Number(probe.Split(',')[0]);
                 token.ThrowIfCancellationRequested();
+                job.DownloadStep="Gravação final";
                 lock (publish)
                 {
                     if (job.Rename)
@@ -178,6 +187,7 @@ namespace SoundFlow
                 }
                 job.Output = dest;
                 success=true;
+                job.DownloadStep="Registro local";
                 db.Remember(job.Id,dest);
                 return "Concluído";
             }
@@ -256,7 +266,7 @@ namespace SoundFlow
             catch (IOException ex)
             {
                 if (!artwork && pic == null) throw;
-                Paths.Log(ex);
+                Paths.Log(format=="MP3" ? new IOException("MP3 · FFmpeg · falha ao codificar com capa.") : ex);
                 Paths.RemoveTemp(target);
                 fallback = new List<string>(args.Take(args.IndexOf(file)+1));
                 fallback.AddRange(new[] { "-map","0:a:0","-map_metadata","0","-vn" });

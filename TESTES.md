@@ -1,4 +1,10 @@
-# Relatório de verificação • Vitra 2.0
+# Verificação do Vitra 3.0.0
+
+O ciclo 3.0.0 abrange fila e indexação, diagnóstico do MP3, instalador, pastas, atualização com recuperação e painel de reprodução. Os testes específicos ficam em tests/PhaseOne.cs, tests/installer, tests/PhaseThree.cs, tests/updates e tests/PhaseFive.cs. Os cenários de falha utilizam perfis isolados. As notas da versão registram os limites conhecidos, inclusive a falha intermitente do MP3 ainda sem reprodução conclusiva.
+
+## Histórico de verificação do Vitra 2.0
+
+Os resultados abaixo correspondem à versão anterior.
 
 Verificação realizada em 16 de dezembro de 2026 em Windows x64, com WPF, Framework64, SQLite do sistema, yt-dlp 2026.12.12 e FFmpeg e FFprobe 9.1 Essentials. Os testes usaram pastas próprias de trabalho e perfis de teste. Nenhuma música ou playlist pessoal foi usada para simular a migração.
 

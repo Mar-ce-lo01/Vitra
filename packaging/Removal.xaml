@@ -1,0 +1,51 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Desinstalar Vitra" Width="660" Height="590" MinWidth="470" MinHeight="420" WindowStartupLocation="CenterScreen"
+    Background="#0D1918" Foreground="#F2F6F5" FontFamily="Segoe UI" FontSize="15">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#204638"/><Setter Property="Foreground" Value="White"/>
+      <Setter Property="Padding" Value="18,10"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Box" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".8"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value=".45"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="25">
+    <TextBlock x:Name="Heading" DockPanel.Dock="Top" FontSize="26" FontWeight="Bold" Foreground="#79F2BC" Text="Desinstalar Vitra"/>
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="#FFCFAB" AutomationProperties.LiveSetting="Polite"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+        <Button x:Name="Cancel" Content="Cancelar" Margin="0,0,10,0"/>
+        <Button x:Name="Proceed" Background="#79F2BC" Foreground="#071A1B" FontWeight="SemiBold" Content="Continuar"/>
+      </StackPanel>
+    </StackPanel>
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" x:Name="Details" TextWrapping="Wrap" Margin="0,12,0,12"/>
+      <StackPanel DockPanel.Dock="Top" x:Name="Options">
+        <CheckBox Foreground="White" x:Name="EraseProfile" FontWeight="SemiBold" Content="Apagar também meu perfil local"/>
+        <TextBlock TextWrapping="Wrap" Foreground="#BED2CA" Margin="20,4,0,14"
+          Text="Remove preferências, histórico, fila, favoritos, playlists, índice das bibliotecas, cache, registros e ferramentas privadas. O guia voltará na próxima instalação."/>
+        <Button x:Name="Browse" HorizontalAlignment="Left" Content="Escolher arquivos de mídia e parciais…"/>
+        <TextBlock TextWrapping="Wrap" Foreground="#BED2CA" Margin="0,8,0,8"
+          Text="A biblioteca pode incluir originais seus. Apenas os arquivos marcados abaixo serão apagados permanentemente, mesmo em outras pastas."/>
+      </StackPanel>
+      <ListBox x:Name="Media" Visibility="Collapsed" Background="#11201E" BorderBrush="#35524B"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
+        <ListBox.ItemTemplate><DataTemplate>
+          <CheckBox IsChecked="{Binding Selected,Mode=TwoWay}" Foreground="White" Margin="4,5">
+            <StackPanel>
+              <TextBlock Text="{Binding Kind}" Foreground="#79F2BC"/>
+              <TextBlock Text="{Binding Path}" TextWrapping="Wrap"/>
+            </StackPanel>
+          </CheckBox>
+        </DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+  </DockPanel>
+</Window>

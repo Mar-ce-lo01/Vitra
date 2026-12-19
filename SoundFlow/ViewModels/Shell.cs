@@ -58,7 +58,7 @@ namespace SoundFlow
             }
         }
         public string Notice { get { return notice; } private set { Change(ref notice,value); Notify("HasNotice"); } }
-        public string Folder { get { return folder; } private set { if (Change(ref folder,value)) {db.Set("folder",value); Notify("Destination");} } }
+        public string Folder { get { return folder; } private set { if (Change(ref folder,value)) {db.Set("folder",value); DestinationChanged();} } }
         public string Format { get { return format; } set { if (Formats.Contains(value) && Change(ref format,value)) { db.Set("format",value); FormatChanged(); } } }
         public bool Mp3 { get { return Format == "MP3"; } }
         public int Rate { get { return rate; } set { if (Rates.Contains(value) && Change(ref rate,value)) { if(Remember)db.Set("rate",value); Notify("Quality"); } } }
@@ -120,17 +120,13 @@ namespace SoundFlow
             SetupPlayer(player);
             SetupVideos();
             SetupDownloads();
+            SetupUpdates();
             Go = Do(p => Page = (string)p);
-            CloseOverlay = Do(p => Overlay = "");
+            CloseOverlay = Do(p => Overlay = "",()=>Overlay!="Guia");
             Dismiss = Do(p => Notice = "");
             ShowQueue = Do(p => Overlay = "Fila");
             Refresh = new Command(p => Rescan(),Error);
             ResetFilters = Do(p => { Search = ""; Filter = Filters[0]; Favorites = false; });
-            PickFolder = new Command(async p =>
-            {
-                var path = FolderPicker.Pick();
-                if (path != null) await SwitchFolder(path);
-            },Error);
             Explore = Do(p => {
                 var path = p as string ?? Folder;
                 if (!Directory.Exists(path)) throw new DirectoryNotFoundException("Pasta não encontrada.");
@@ -243,14 +239,14 @@ namespace SoundFlow
         }
         public async Task Rescan()
         {
-            if (life.IsCancellationRequested) return;
+            if (life.IsCancellationRequested || string.IsNullOrEmpty(Folder)) return;
             if (scan != null) scan.Cancel();
             var own = scan = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
             ScanLabel = "Lendo biblioteca…";
             try
             {
                 ObserveFolder();
-                if (!Directory.Exists(Folder)) Message("A pasta de músicas não foi encontrada. Escolha uma pasta disponível.",true);
+                if (!Directory.Exists(Folder) && !HasFolderWarning) Message("A pasta de músicas não foi encontrada. Escolha uma pasta disponível.",true);
                 var result = await library.Scan(Folder, own.Token, new Progress<int>(n => { if (scan == own) ScanLabel = "Lendo biblioteca · " + n; }));
                 if (scan != own || own.IsCancellationRequested) return;
                 all = result.ToDictionary(t => t.FileName,StringComparer.OrdinalIgnoreCase);
@@ -286,7 +282,7 @@ namespace SoundFlow
             Paths.Log(ex);
             Message(Paths.Short(FriendlyError(ex), 500),true);
         }
-        static string FriendlyError(Exception ex)
+        static string FriendlyError(Exception ex, bool safeOnly=false)
         {
             var msg = Paths.Redact(ex.GetBaseException().Message);
             var text = msg.ToLowerInvariant();
@@ -299,16 +295,28 @@ namespace SoundFlow
             if (text.Contains("drm") || text.Contains("sign in") || text.Contains("private video") || text.Contains("403: forbidden"))
                 return "A fonte restringiu o acesso. Use um link público com autorização para download.";
             if (text.Contains("no space left") || text.Contains("disk full")) return "Não há espaço livre suficiente na pasta de destino.";
-            return msg;
+            // Tool output can contain signed links, credentials, account names and absolute paths.
+            if(!safeOnly)return msg;
+            if(text.Contains("espaço insuficiente"))return "Espaço insuficiente no destino.";
+            if(text.Contains("requested format is not available"))return "Formato indisponível na fonte.";
+            if(text.Contains("http error 429"))return "Limite de solicitações da fonte atingido.";
+            if(text.Contains("http error 404"))return "Conteúdo não encontrado na fonte.";
+            if(text.Contains("invalid data found") || ex is InvalidDataException)return "Mídia inválida ou incompleta.";
+            if(ex is FileNotFoundException || ex is DirectoryNotFoundException || text.Contains("no such file or directory"))
+                return "Arquivo ou pasta não encontrado.";
+            if(ex is PathTooLongException)return "Caminho longo demais.";
+            if(ex is System.ComponentModel.Win32Exception)return "Falha ao iniciar o processo.";
+            return "Falha na etapa indicada.";
         }
         public void Message(string value,bool error = false)
         {
-            hide.Stop(); IsError = error; Notify("IsError"); Notice = value; hide.Start();
+            ClearFolderWarning(); hide.Stop(); IsError = error; Notify("IsError"); Notice = value; hide.Start();
         }
 
         public void Dispose()
         {
             SuspendJobs();
+            updateTimer.Stop();
             life.Cancel();
             DisposeVideos();
             pendingRefresh.Stop();

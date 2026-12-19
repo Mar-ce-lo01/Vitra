@@ -67,7 +67,10 @@ namespace SoundFlow
     public sealed class Job : Observable
     {
         public Entry Source { get; set; }
-        public string Folder, Output;
+        string folder;
+        public string Folder {get{return folder;}set{if(Change(ref folder,value))Notify("Details");}}
+        public string Output;
+        internal string DownloadStep;
         public string Format { get; set; }
         public bool Video { get { return Format == "MP4"; } }
         public int Rate, Height, SpeedLimit, ActualHeight;

@@ -118,9 +118,12 @@ static partial class Tests
     }
     static async Task Go(string mode)
     {
+        if(mode=="phase3"){await PhaseThree();return;}
+        if(mode=="phase1" || mode=="phase1-online"){await PhaseOne(mode=="phase1-online");return;}
         Console.WriteLine("Dados isolados: " + root);
         if (mode == "online") { await Online(); return; }
         await Prepare();
+        if(mode=="phase5"){await PhaseFive();return;}
         if(mode=="transport"){await TransportTest();return;}
         if(mode=="test") Migration();
         if(mode=="video" || mode=="toggle"){await Video();return;}

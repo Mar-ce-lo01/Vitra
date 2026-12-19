@@ -55,7 +55,7 @@ namespace SoundFlow
             Cinema=new VideoSession(db,Tools);
             Cinema.Closed+=()=>{ FilterVideos();RefreshHistory(); };
             RefreshVideos=new Command(p=>ScanVideos(),Error);
-            videoRefresh.Tick+=async (s,e)=>{ if(running || videoScan!=null)return; videoRefresh.Stop();await ScanVideos(); };
+            videoRefresh.Tick+=async (s,e)=>{ if(videoScan==null)await ScanVideos(); };
             OpenVideo=new Command(async p=>{
                 var picker=new Microsoft.Win32.OpenFileDialog { Title="Abrir vídeo", Filter="Vídeo MP4|*.mp4" };
                 if(picker.ShowDialog()==true) await OpenMedia(picker.FileName);
@@ -127,13 +127,19 @@ namespace SoundFlow
         {
             if(e.FullPath.IndexOf(@"\.soundflow-",StringComparison.OrdinalIgnoreCase)>=0)return;
             videoRefresh.Dispatcher.BeginInvoke(new Action(()=>{
-                if(life.IsCancellationRequested || videoWatcher!=sender || running)return;
-                videoRefresh.Stop(); videoRefresh.Start();
+                if(videoWatcher==sender) ScheduleVideoScan();
             }));
+        }
+        void ScheduleVideoScan()
+        {
+            // Coalesce watcher events and completed jobs without waiting for an empty queue.
+            if(!life.IsCancellationRequested && !videoRefresh.IsEnabled) videoRefresh.Start();
         }
         public async Task ScanVideos()
         {
             if(life.IsCancellationRequested)return;
+            videoRefresh.Stop();
+            if(string.IsNullOrEmpty(VideoFolder))return;
             if(videoScan!=null)videoScan.Cancel();
             var own=videoScan=CancellationTokenSource.CreateLinkedTokenSource(life.Token);
             VideoStatus="Lendo vídeos…";

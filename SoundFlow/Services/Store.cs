@@ -26,11 +26,15 @@ namespace SoundFlow
 
         public Store()
         {
-            Check(sqlite3_open16(Path.Combine(Paths.Sub(""), "soundflow.sqlite"), out db));
+            string file=Path.Combine(Paths.Sub(""), "soundflow.sqlite");
+            bool fresh=!File.Exists(file);
+            Check(sqlite3_open16(file, out db));
             sqlite3_busy_timeout(db, 4000);
             Query("PRAGMA journal_mode=WAL");
             ExtendSchema();
             Query("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)");
+            // Existing profiles without explicit destinations retain their 2.0 defaults.
+            if(fresh) Query("INSERT OR IGNORE INTO settings VALUES('guide','pending'),('folder',''),('videoFolder',''),('playerPanel','first')");
             Query("CREATE TABLE IF NOT EXISTS tracks(path TEXT PRIMARY KEY COLLATE NOCASE,title TEXT,artist TEXT,album TEXT,seconds REAL,bytes INTEGER,modified INTEGER,added INTEGER,art TEXT,probed INTEGER,favorite INTEGER DEFAULT 0)");
             Query("CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, kind TEXT,title TEXT,path TEXT,stamp TEXT)");
             Query("CREATE TABLE IF NOT EXISTS copies(k TEXT PRIMARY KEY,path TEXT)");

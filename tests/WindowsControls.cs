@@ -16,7 +16,7 @@ static partial class Tests
         using(var db=new Store())
         {
             db.Set("folder",music);
-            db.Set("videoFolder",Path.Combine(root,"Vídeos locais"));
+            db.Set("videoFolder",Directory.CreateDirectory(Path.Combine(root,"Vídeos locais")).FullName);
             db.Set("volume",0);
             db.Set("notifications",0);
         }

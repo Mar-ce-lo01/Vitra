@@ -17,7 +17,7 @@ namespace SoundFlow
         int height,parallel,speedLimit,defaultRate,defaultHeight;
         int? priorHeight;
         bool remember,toTray,notifications,startup;
-        public string VideoFolder { get { return videoFolder; } private set { if(Change(ref videoFolder,value)) {db.Set("videoFolder",value);Notify("Destination");Notify("Storage");} } }
+        public string VideoFolder { get { return videoFolder; } private set { if(Change(ref videoFolder,value)) {db.Set("videoFolder",value);DestinationChanged();Notify("Storage");} } }
         public bool IsVideo { get { return Format=="MP4"; } set { if(value) Format="MP4"; } }
         public bool IsAudio { get { return !IsVideo; } set { if(value && IsVideo) Format=AudioFormat; } }
         public string Destination { get { return IsVideo?VideoFolder:Folder; } }
@@ -60,7 +60,7 @@ namespace SoundFlow
         void FormatChanged()
         {
             if(!IsVideo && AudioFormat!=Format)AudioFormat=Format;
-            Notify("Mp3");Notify("IsVideo");Notify("IsAudio");Notify("Destination");Notify("QualityLabel");Notify("CanPickQuality");
+            Notify("Mp3");Notify("IsVideo");Notify("IsAudio");DestinationChanged();Notify("QualityLabel");Notify("CanPickQuality");
             UpdateChoices();
         }
         void UpdateChoices()
@@ -155,10 +155,7 @@ namespace SoundFlow
             toTray=db.Get("tray","0")=="1"; notifications=db.Get("notifications","1")=="1";
             try {using(var key=Registry.CurrentUser.OpenSubKey(startupPath))startup=key!=null && key.GetValue("SoundFlow")!=null;} catch(Exception ex){Paths.Log(ex);}
             UpdateChoices();
-            PickVideoFolder=new Command(async p=>{
-                var dir=FolderPicker.Pick();
-                if(dir!=null)await SwitchVideoFolder(dir);
-            },Error);
+            SetupDestinations();
             PickDestination=Do(p=>(IsVideo?PickVideoFolder:PickFolder).Execute(null));
             ClearCache=new Command(async p=>{
                 long bytes=0;
@@ -187,7 +184,8 @@ namespace SoundFlow
         public string ComponentText {get;private set;}
         public async Task SwitchVideoFolder(string dir)
         {
-            VideoFolder=Directory.CreateDirectory(Path.GetFullPath(dir)).FullName;
+            if(!Directory.Exists(dir))throw new DirectoryNotFoundException("Pasta não encontrada.");
+            VideoFolder=Path.GetFullPath(dir);
             await ScanVideos();
         }
         public async Task ReadVersions()
@@ -196,8 +194,7 @@ namespace SoundFlow
         }
         public async Task Initialize()
         {
-            foreach(var dir in new[]{Folder,VideoFolder})
-                try{Directory.CreateDirectory(dir);} catch(Exception ex){Error(ex);}
+            if(db.Get("guide","")=="pending")Overlay="Guia";
             await Task.WhenAll(Rescan(),ScanVideos(),ReadVersions());
         }
         void LinkArtwork()

@@ -13,16 +13,40 @@ using System.Windows.Controls;
 using System.Windows.Markup;
 using Microsoft.Win32;
 
-[assembly: AssemblyProduct("Vitra")]
-[assembly: AssemblyVersion("2.0.0.0")]
 #if UNINSTALL
 [assembly: AssemblyTitle("Desinstalar Vitra")]
 #else
 [assembly: AssemblyTitle("Instalar ou atualizar Vitra")]
 #endif
 
-static class Setup
+static partial class Setup
 {
+    static string step, recovery;
+    static Action<string,int?> report;
+    const string Retry="Feche o Vitra, confira o espaço e a permissão de gravação e tente novamente.";
+    static void Stage(string name,string action=Retry)
+    {
+        step=name;
+        recovery=action;
+        if(report!=null)report(name,null);
+    }
+    static void Transfer(Stream input,Stream output,long total)
+    {
+        var buffer=new byte[81920];
+        long done=0;
+        int count,last=-1;
+        while((count=input.Read(buffer,0,buffer.Length))>0)
+        {
+            output.Write(buffer,0,count);
+            done+=count;
+            if(total<=0)continue;
+            if(done>total)throw new InvalidDataException("Tamanho recebido acima do esperado.");
+            int percent=(int)(100.0*done/total);
+            if(report!=null && percent!=last)report(step,percent);
+            last=percent;
+        }
+        if(total>=0 && done!=total)throw new InvalidDataException("O arquivo recebido está incompleto.");
+    }
     const string Marker="soundflow.install";
     const string Key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\SoundFlow";
     const string StartKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -32,7 +56,7 @@ static class Setup
     static string target { get{return Path.Combine(folder,"Vitra.exe");} }
     static bool Ours { get{return File.Exists(Path.Combine(folder,Marker));} }
     static readonly string[] Allowed = {"SoundFlow.exe","SoundFlow.exe.config","Vitra.exe","Vitra.exe.config",
-        "README.md","TESTES.md","LICENCAS.md","Desinstalar.exe",@"tools\ffmpeg.exe",@"tools\ffprobe.exe",@"tools\yt-dlp.exe",
+        "README.md","TESTES.md","LICENCAS.md","Desinstalar.exe","Vitra.Recovery.exe",@"tools\ffmpeg.exe",@"tools\ffprobe.exe",@"tools\yt-dlp.exe",
         @"tools\yt-LICENSE.txt",@"tools\yt-THIRD_PARTY_LICENSES.txt",@"tools\ffmpeg-LICENSE.txt",@"tools\ffmpeg-README.txt"};
     static string Locate()
     {
@@ -75,16 +99,19 @@ static class Setup
             {
                 string name=entry.FullName.Replace('/','\\');
                 if(!Allowed.Contains(name))throw new InvalidDataException("Conteúdo inesperado no pacote.");
+                Stage("Extraindo "+Path.GetFileName(name));
                 string path=Path.Combine(destination,name);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 using(var source=entry.Open())
-                using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write))source.CopyTo(output);
+                using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write))Transfer(source,output,entry.Length);
+                Stage("Verificando "+Path.GetFileName(name));
                 manifest.AppendLine(name+"|"+Digest(path));
             }
         }
 #if PUBLIC
         DownloadTools(destination,manifest);
 #endif
+        Stage("Conferindo arquivos do pacote","Obtenha outra cópia do instalador e tente novamente.");
         File.WriteAllText(Path.Combine(destination,Marker),manifest.ToString());
         foreach(var name in Allowed.Where(n=>!n.StartsWith("SoundFlow.")))
             if(!File.Exists(Path.Combine(destination,name)))throw new InvalidDataException("Faltou "+name);
@@ -96,12 +123,22 @@ static class Setup
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
         using(var client=new System.Net.WebClient())
         {
-            client.Headers["User-Agent"]="Vitra/2.0";
+            client.Headers["User-Agent"]=VitraVersion.UserAgent;
             Action<string,string,string> fetch=(url,file,hash)=>{
                 string cache=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"cache-teste",file);
                 string path=Path.Combine(tools,file);
-                if(verifying && File.Exists(cache))File.Copy(cache,path);
-                else client.DownloadFile(url,path);
+                bool cached=verifying && File.Exists(cache);
+                Stage((cached?"Copiando ":"Baixando ")+(file=="github.zip"?"FFmpeg e FFprobe":file),
+                    "Confira a conexão e o espaço disponível e tente novamente.");
+                using(var source=cached?File.OpenRead(cache):client.OpenRead(url))
+                using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write))
+                {
+                    long size;
+                    if(cached)size=source.Length;
+                    else if(!long.TryParse(client.ResponseHeaders["Content-Length"],out size))size=-1;
+                    Transfer(source,output,size);
+                }
+                Stage("Verificando "+file,"Confira a conexão e tente novamente com um instalador oficial.");
                 if(!Digest(path).Replace("-","").Equals(hash,StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Falha de integridade em "+file);
             };
@@ -117,9 +154,12 @@ static class Setup
         foreach(string item in new[]{"ffmpeg.exe","ffprobe.exe","README.txt","LICENSE"})
         {
             string name=item=="README.txt"?"ffmpeg-README.txt":item=="LICENSE"?"ffmpeg-LICENSE.txt":item;
-            using(var source=archive.Entries.First(f=>f.Name==item).Open())
-            using(var output=new FileStream(Path.Combine(tools,name),FileMode.CreateNew))source.CopyTo(output);
+            Stage("Extraindo "+name);
+            var entry=archive.Entries.First(f=>f.Name==item);
+            using(var source=entry.Open())
+            using(var output=new FileStream(Path.Combine(tools,name),FileMode.CreateNew))Transfer(source,output,entry.Length);
         }
+        Stage("Verificando ferramentas de mídia");
         File.Delete(zip);
         foreach(string file in Directory.GetFiles(tools))
             manifest.AppendLine(@"tools\"+Path.GetFileName(file)+"|"+Digest(file));
@@ -127,6 +167,8 @@ static class Setup
 #endif
     static void ValidateLocation()
     {
+        if(File.Exists(Path.Combine(folder+".vitra-recovery","pending")))
+            throw new IOException("Há uma atualização pendente. Conclua a recuperação do Vitra antes de continuar.");
         foreach (string d in new[]{folder,Path.Combine(folder,"tools")})
             if(Directory.Exists(d) && (File.GetAttributes(d)&FileAttributes.ReparsePoint)!=0)
                 throw new IOException("Escolha uma pasta local sem redirecionamento.");
@@ -137,6 +179,7 @@ static class Setup
     }
     static void Install()
     {
+        Stage("Verificando a pasta de instalação");
         ValidateLocation();
         var old=Files(folder);
         string stage=folder+".vitra-"+Guid.NewGuid().ToString("N");
@@ -145,18 +188,22 @@ static class Setup
         var moved=new List<string>();
         try
         {
+            Stage("Preparando arquivos");
             Extract(stage);
+            Stage("Verificando a instalação existente");
             var archive=Files(stage);
-            Directory.CreateDirectory(folder);
-            Directory.CreateDirectory(Path.Combine(folder,"tools"));
             foreach(var name in old.Keys.Union(archive.Keys))
             {
                 var path=Path.Combine(folder,name);
                 if(File.Exists(path) && (!old.ContainsKey(name)||Digest(path)!=old[name]))
                     throw new IOException("Há um arquivo modificado que deve ser preservado. Mova-o antes de atualizar.\n"+path);
             }
+            bool created=!Directory.Exists(folder);
             try
             {
+                Stage("Instalando o Vitra");
+                Directory.CreateDirectory(folder);
+                Directory.CreateDirectory(Path.Combine(folder,"tools"));
                 foreach(var name in old.Keys.Concat(new[]{Marker}))
                 {
                     string file=Path.Combine(folder,name);
@@ -169,7 +216,7 @@ static class Setup
                 {
                     File.Move(Path.Combine(stage,name),Path.Combine(folder,name));published.Add(name);
                 }
-                if(!verifying)Register();
+                if(!verifying){Stage("Registrando o Vitra no Windows");Register();}
             }
             catch
             {
@@ -179,8 +226,12 @@ static class Setup
                     if(File.Exists(file))File.Move(file,Path.Combine(stage,name));
                 }
                 foreach(var name in moved)File.Move(Path.Combine(undo,name),Path.Combine(folder,name));
+                if(old.Count==0)
+                    foreach(var dir in new[]{Path.Combine(folder,"tools"),created?folder:null})
+                        if(Directory.Exists(dir)&&!Directory.EnumerateFileSystemEntries(dir).Any())Directory.Delete(dir);
                 throw;
             }
+            Stage("Finalizando a instalação");
             if(Directory.Exists(undo))Directory.Delete(undo,true);
         }
         finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
@@ -190,7 +241,7 @@ static class Setup
         using(var key=Registry.CurrentUser.CreateSubKey(Key))
         {
             key.SetValue("DisplayName","Vitra");
-            key.SetValue("DisplayVersion","2.0.0");
+            key.SetValue("DisplayVersion",VitraVersion.Number);
             key.SetValue("InstallLocation",folder);
             key.SetValue("Publisher","Vitra");
             key.SetValue("DisplayIcon",target+",0");
@@ -221,34 +272,12 @@ static class Setup
         Link(Programs,"Vitra",true);Link(Desktop,"Vitra",desktop);
         Link(Programs,"SoundFlow",false); Link(Desktop,"SoundFlow",false);
     }
-    static void Uninstall()
+    static Window LoadView()
     {
-        ValidateLocation();
-        if(!Ours)throw new IOException("Instalação não localizada.");
-        foreach(var entry in Files(folder))
-        {
-            string file=Path.Combine(folder,entry.Key);
-            if(File.Exists(file) && Digest(file)==entry.Value)File.Delete(file);
-        }
-        Link(Programs,"Vitra",false);Link(Desktop,"Vitra",false);Link(Programs,"SoundFlow",false);
-        if(!verifying)
-        {
-            Registry.CurrentUser.DeleteSubKeyTree(Key,false);
-            using(var key=Registry.CurrentUser.OpenSubKey(StartKey,true))
-                if(key!=null && (key.GetValue("SoundFlow") as string)=="\""+target+"\"")key.DeleteValue("SoundFlow",false);
-        }
-        File.Delete(Path.Combine(folder,Marker));
-        foreach(string d in new[]{Path.Combine(folder,"tools"),folder})
-            if(Directory.Exists(d)&&!Directory.EnumerateFileSystemEntries(d).Any())Directory.Delete(d);
+        var view=(Window)XamlReader.Load(Assembly.GetExecutingAssembly().GetManifestResourceStream("Setup.xaml"));
+        ((TextBlock)view.FindName("VersionLabel")).Text="Vitra "+VitraVersion.Number;
+        return view;
     }
-    static void ConfirmRemoval()
-    {
-        if(!Ours)throw new IOException("O Vitra já foi removido.");
-        if(MessageBox.Show("Remover o Vitra? Músicas, vídeos, preferências e histórico serão mantidos.","Vitra",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-        Uninstall();
-        MessageBox.Show("Vitra removido.","Vitra");
-    }
-    static Window LoadView(){return (Window)XamlReader.Load(Assembly.GetExecutingAssembly().GetManifestResourceStream("Setup.xaml"));}
     static int Verify()
     {
         verifying=true;
@@ -283,7 +312,9 @@ static class Setup
             Install(); Links(true);
             if(File.Exists(legacy) || File.Exists(legacy+".config") || Directory.Exists(alternative) || File.Exists(Path.Combine(Programs,"SoundFlow.lnk")) || !File.Exists(Path.Combine(Programs,"Vitra.lnk")) ||
                 !File.Exists(Path.Combine(Desktop,"Vitra.lnk")) || !File.Exists(target))throw new IOException("Falha na atualização ou nos atalhos.");
-            if(AssemblyName.GetAssemblyName(target).Version.Major!=2)throw new IOException("Versão incorreta.");
+            foreach(var file in new[]{target,Path.Combine(folder,"Vitra.Recovery.exe"),Path.Combine(folder,"Desinstalar.exe")})
+                if(AssemblyName.GetAssemblyName(file).Version!=Assembly.GetExecutingAssembly().GetName().Version)
+                    throw new IOException("Versão incorreta em "+Path.GetFileName(file));
             File.WriteAllLines(Path.Combine(root,"instalados.txt"),File.ReadAllLines(Path.Combine(folder,Marker)));
             Uninstall();
             if(File.Exists(target)||File.Exists(Path.Combine(Programs,"Vitra.lnk"))||File.Exists(Path.Combine(Desktop,"Vitra.lnk"))||
@@ -299,74 +330,93 @@ static class Setup
         }
         catch(Exception ex){ File.WriteAllText(Path.Combine(root,"erro.txt"),ex.ToString());return 1; }
     }
+    static void Launch()
+    {
+        using(var process=Process.Start(new ProcessStartInfo(target){WorkingDirectory=folder,UseShellExecute=false}))
+            if(process==null)throw new IOException("O Windows não iniciou o Vitra.");
+    }
+    static void Bind(Window window,Action launch)
+    {
+        var pathLabel=(TextBlock)window.FindName("PathLabel");
+        var status=(TextBlock)window.FindName("Status");
+        var desktop=(CheckBox)window.FindName("Desktop");
+        var browse=(Button)window.FindName("BrowseButton");
+        var install=(Button)window.FindName("InstallButton");
+        var remove=(Button)window.FindName("RemoveButton");
+        var cancel=(Button)window.FindName("CancelButton");
+        bool busy=false;
+        pathLabel.Text=folder;
+        if(Ours)
+        {
+            browse.IsEnabled=false;
+            status.Text="Instalação detectada. Sua biblioteca e suas preferências serão mantidas.";
+            install.Content="Atualizar";
+        }
+        else remove.Visibility=Visibility.Collapsed;
+        browse.Click+=(s,e)=>{
+            using(var dlg=new System.Windows.Forms.FolderBrowserDialog {Description="Escolha a pasta que receberá o Vitra"})
+            {
+                if(dlg.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+                folder=Path.Combine(dlg.SelectedPath,"Vitra"); pathLabel.Text=folder;
+            }
+        };
+        window.Closing+=(s,e)=>{if(busy)e.Cancel=true;};
+        cancel.Click+=(s,e)=>window.Close();
+        remove.Click+=(s,e)=>{try{if(ConfirmRemoval())window.Close();}catch(Exception ex){MessageBox.Show(ex.Message,"Vitra");}};
+        var bar=(ProgressBar)window.FindName("Activity");
+        var mint=status.Foreground;
+        report=(name,percent)=>window.Dispatcher.Invoke(new Action(()=>{
+            status.Text=name+(percent.HasValue?" · "+percent.Value+"%":"…");
+            bar.IsIndeterminate=!percent.HasValue;
+            bar.Value=percent.GetValueOrDefault();
+        }));
+        install.Click+=async(s,e)=>{
+            if(busy)return;
+            busy=true;
+            bool putOnDesktop=desktop.IsChecked==true;
+            window.IsEnabled=false;
+            status.Foreground=mint;
+            bar.Visibility=Visibility.Visible;
+            try
+            {
+                await Task.Run((Action)Install);
+                Stage("Criando atalhos","Confira as permissões do menu Iniciar e da área de trabalho e tente novamente.");
+                Links(putOnDesktop);
+                Stage("Abrindo o Vitra","A instalação terminou. Abra o Vitra pelo menu Iniciar.");
+                launch();
+            }
+            catch(Exception ex)
+            {
+                bar.IsIndeterminate=false;
+                bar.Visibility=Visibility.Collapsed;
+                status.Foreground=System.Windows.Media.Brushes.LightSalmon;
+                status.Text=step+" — "+ex.Message+"\n"+recovery;
+                if(Ours)
+                {
+                    browse.IsEnabled=false;
+                    install.Content="Atualizar";
+                    remove.Visibility=Visibility.Visible;
+                }
+                busy=false;
+                window.IsEnabled=true;
+                return;
+            }
+            busy=false;
+            window.Close();
+        };
+    }
     [STAThread] public static int Main(string[] args)
     {
         try
         {
 #if UNINSTALL
-            if(args.Length==0)
-            {
-                string path=Path.Combine(Path.GetTempPath(),"Vitra-"+Guid.NewGuid().ToString("N")+".exe");
-                File.Copy(Assembly.GetExecutingAssembly().Location,path);
-                Process.Start(new ProcessStartInfo(path,"--remover "+Process.GetCurrentProcess().Id){UseShellExecute=false});
-                return 0;
-            }
-            if(args.Length!=2 || args[0]!="--remover")return 2;
-            try{using(var origin=Process.GetProcessById(int.Parse(args[1])))origin.WaitForExit(5000);}catch(ArgumentException){}
-            folder=Locate();ConfirmRemoval();return 0;
+            return WindowsRemoval(args);
 #else
             if(args.Length==1 && args[0]=="--verificar")return Verify();
             folder=Locate();
             var app=new Application();
             var window=LoadView();
-            var pathLabel=(TextBlock)window.FindName("PathLabel");
-            var status=(TextBlock)window.FindName("Status");
-            var desktop=(CheckBox)window.FindName("Desktop");
-            var browse=(Button)window.FindName("BrowseButton");
-            var install=(Button)window.FindName("InstallButton");
-            var remove=(Button)window.FindName("RemoveButton");
-            var cancel=(Button)window.FindName("CancelButton");
-            bool busy=false;
-            pathLabel.Text=folder;
-            if(Ours)
-            {
-                browse.IsEnabled=false;
-                status.Text="Instalação detectada. Sua biblioteca e suas preferências serão mantidas.";
-                install.Content="Atualizar";
-            }
-            else remove.Visibility=Visibility.Collapsed;
-            browse.Click+=(s,e)=>{
-                using(var dlg=new System.Windows.Forms.FolderBrowserDialog {Description="Escolha a pasta que receberá o Vitra"})
-                {
-                    if(dlg.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
-                    folder=Path.Combine(dlg.SelectedPath,"Vitra"); pathLabel.Text=folder;
-                }
-            };
-            window.Closing+=(s,e)=>{if(busy)e.Cancel=true;};
-            cancel.Click+=(s,e)=>window.Close();
-            remove.Click+=(s,e)=>{try{ConfirmRemoval();window.Close();}catch(Exception ex){MessageBox.Show(ex.Message,"Vitra");}};
-            install.Click+=async(s,e)=>{
-                bool complete=false;
-                bool putOnDesktop=desktop.IsChecked==true;
-                busy=true;window.IsEnabled=false;status.Text="Instalando o Vitra e os componentes de mídia…";
-                try
-                {
-                    await Task.Run((Action)Install);complete=true;
-                    Links(putOnDesktop);status.Text="Instalação concluída.";
-                }
-                catch(Exception ex)
-                {
-                    status.Text=complete?"Instalado, com falha nos atalhos.":"Feche o Vitra ou SoundFlow e tente de novo.";
-                    MessageBox.Show(ex.Message,"Vitra",MessageBoxButton.OK,MessageBoxImage.Warning);
-                }
-                finally{busy=false;window.IsEnabled=true;}
-                if(complete)
-                {
-                    if(MessageBox.Show("Vitra instalado. Abrir agora?","Vitra",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
-                        Process.Start(target);
-                    window.Close();
-                }
-            };
+            Bind(window,Launch);
             return app.Run(window);
 #endif
         }

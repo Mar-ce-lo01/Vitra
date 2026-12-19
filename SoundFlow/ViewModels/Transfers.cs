@@ -139,6 +139,7 @@ namespace SoundFlow
         public async Task InspectAsync()
         {
             if (Inspecting) { inspection.Cancel(); return; }
+            if(!ValidateFolder(IsVideo,Destination))return;
             string url = Paths.Url(Link);
             if (!Tools.Ready) { Page = "Configurações"; Message("Instale as ferramentas ausentes antes de baixar.",true); return; }
             inspection = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
@@ -157,12 +158,18 @@ namespace SoundFlow
                 CommandManager.InvalidateRequerySuggested();
             }
             catch (OperationCanceledException) { Message("Consulta cancelada."); }
+            catch (Exception ex)
+            {
+                if(!Mp3)throw;
+                throw Mp3Failure("Consulta (yt-dlp)",ex);
+            }
             finally { Inspecting = false; inspection.Dispose(); inspection = null; CommandManager.InvalidateRequerySuggested(); }
         }
 
         public void AddJobs()
         {
             if (!Entries.Any(e => e.Selected)) { Message("Selecione pelo menos um item.",true); return; }
+            if(!ValidateFolder(IsVideo,Destination))return;
             int count = 0;
             var ids = new HashSet<string>(Jobs.Where(j => j.Active).Select(j => j.Id));
             foreach (var e in Entries.Where(e => e.Selected))
@@ -181,16 +188,30 @@ namespace SoundFlow
         TaskCompletionSource<bool> wake;
         void WakePump() { var w=wake; if(w!=null){wake=null;w.TrySetResult(true);} }
         void BeginPump() { if(!running)Pending=Pump();else WakePump(); }
+        static IOException Mp3Failure(string step, Exception ex)
+        {
+            var exit=ex.Data["ExitCode"];
+            string code=exit is int ? "saída "+(int)exit : ex.GetType().Name+" 0x"+ex.HResult.ToString("X8");
+            return new IOException("MP3 · "+step+" · "+FriendlyError(ex,true)+" ("+code+")");
+        }
         async Task ProcessJob(Job job)
         {
+            job.DownloadStep="Fila";
             job.State="Analisando"; job.Info="Consultando a fonte…";
             try
             {
+                job.DownloadStep="Pasta de destino";
+                var parent=string.IsNullOrEmpty(job.Source.Playlist)?job.Folder:Path.GetDirectoryName(job.Folder);
+                if(!ValidateFolder(job.Video,parent,job) ||
+                    (parent!=job.Folder && Directory.Exists(job.Folder) && !ValidateFolder(job.Video,job.Folder,job)))
+                    throw new IOException(Notice);
                 if(string.IsNullOrEmpty(job.Source.Art))FetchPreview(job.Source);
                 var progress = new Progress<Action>(change => { if (job.Active && !job.Stop.IsCancellationRequested) change(); });
                 string state=await downloads.Download(job,progress);
                 if(life.IsCancellationRequested)return;
+                job.DownloadStep="Registro local";
                 job.State=state;
+                if(job.Video && job.Playable) ScheduleVideoScan();
                 job.Info=job.Fallback.Length>0 ? job.Fallback : (state=="Concluído" ? "" : job.Output);
                 if(state=="Concluído")
                 {
@@ -206,7 +227,8 @@ namespace SoundFlow
             }
             catch(Exception ex)
             {
-                Paths.Log(ex);job.State="Erro";job.Info=FriendlyError(ex);
+                var failure=job.Format=="MP3" ? Mp3Failure(job.DownloadStep,ex) : ex;
+                Paths.Log(failure);job.State="Erro";job.Info=FriendlyError(failure);
                 if(!life.IsCancellationRequested)db.Record("Falha no download",job.Source.Title,"");
             }
             if(life.IsCancellationRequested)return;

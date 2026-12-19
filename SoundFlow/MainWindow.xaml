@@ -3,6 +3,39 @@
   FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" Background="#091413" Foreground="{StaticResource Text}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <WindowChrome.WindowChrome><WindowChrome CaptionHeight="35" GlassFrameThickness="0" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
   <Window.Resources>
+    <DataTemplate x:Key="PlayerArt">
+      <Grid>
+        <Border CornerRadius="10">
+          <Border.Background><ImageBrush ImageSource="Assets/MidnightForest.png" Stretch="UniformToFill"/></Border.Background>
+          <Border Background="#55061413" CornerRadius="10">
+            <Viewbox><Grid Width="100" Height="100">
+              <ContentControl Width="39" Height="34" Content="V" ContentTemplate="{StaticResource VLogo}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid></Viewbox>
+          </Border>
+        </Border>
+        <Border CornerRadius="10">
+          <Border.Background><ImageBrush ImageSource="{Binding Art,Converter={StaticResource Art}}" Stretch="UniformToFill"/></Border.Background>
+        </Border>
+      </Grid>
+    </DataTemplate>
+    <Style x:Key="PlayerHeart" TargetType="Button" BasedOn="{StaticResource Glyph}">
+      <Setter Property="FontSize" Value="21"/><Setter Property="Command" Value="{Binding Heart}"/>
+      <Setter Property="CommandParameter" Value="{Binding Current}"/><Setter Property="ToolTip" Value="Favoritar"/>
+      <Setter Property="Content" Value="{Binding Current.Heart,FallbackValue=&#xEB51;}"/>
+      <Style.Triggers><DataTrigger Binding="{Binding Current.Favorite}" Value="True">
+        <Setter Property="Foreground" Value="{StaticResource Mint}"/><Setter Property="ToolTip" Value="Remover dos favoritos"/>
+      </DataTrigger></Style.Triggers>
+    </Style>
+    <Style x:Key="PlayerShuffle" TargetType="Button" BasedOn="{StaticResource Glyph}">
+      <Setter Property="Content" Value="&#xE8B1;"/><Setter Property="Command" Value="{Binding ToggleShuffle}"/>
+      <Setter Property="ToolTip" Value="Reprodução aleatória"/>
+      <Style.Triggers><DataTrigger Binding="{Binding Shuffle}" Value="True"><Setter Property="Foreground" Value="{StaticResource Mint}"/></DataTrigger></Style.Triggers>
+    </Style>
+    <Style x:Key="PlayerRepeat" TargetType="Button" BasedOn="{StaticResource Glyph}">
+      <Setter Property="Content" Value="{Binding RepeatIcon}"/><Setter Property="Command" Value="{Binding ToggleRepeat}"/>
+      <Setter Property="ToolTip" Value="{Binding RepeatHint}"/>
+      <Style.Triggers><DataTrigger Binding="{Binding Repeating}" Value="True"><Setter Property="Foreground" Value="{StaticResource Mint}"/></DataTrigger></Style.Triggers>
+    </Style>
     <Style x:Key="Win" BasedOn="{StaticResource Glyph}" TargetType="Button"><Setter Property="FontSize" Value="12"/><Setter Property="Width" Value="46"/><Setter Property="Height" Value="35"/></Style>
     <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource Ghost}"><Setter Property="Foreground" Value="{StaticResource Mint}"/><Setter Property="FontSize" Value="14"/></Style>
     <Style x:Key="PageBody" TargetType="Grid">
@@ -67,7 +100,46 @@
         </StackPanel>
       </DockPanel>
     </Border>
-    <Grid Grid.Row="1" Grid.Column="1">
+    <DockPanel Grid.Row="1" Grid.Column="1" SizeChanged="PlayerAreaSize">
+      <Border DockPanel.Dock="Right" x:Name="NowPanel" Width="328" Background="#0D1918" BorderBrush="#2B423B" BorderThickness="1,0,0,0"
+              Visibility="{Binding PanelOpen,Converter={StaticResource Show}}">
+        <Grid Margin="14,16,14,12" MaxHeight="790" VerticalAlignment="Top">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="*" MaxHeight="362"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <TextBlock Text="Em reprodução" FontSize="21" FontWeight="Bold" Margin="4,0,0,15"/>
+          <Viewbox Grid.Row="1" Margin="12,0" Stretch="Uniform">
+            <ContentControl x:Name="PanelArt" Width="320" Height="320" Content="{Binding Current}" ContentTemplate="{StaticResource PlayerArt}"/>
+          </Viewbox>
+          <DockPanel Grid.Row="2" Margin="4,13,0,9">
+            <Button x:Name="PanelHeart" DockPanel.Dock="Right" Style="{StaticResource PlayerHeart}" Margin="5,0,0,0"/>
+            <StackPanel>
+              <TextBlock x:Name="PanelTitle" Text="{Binding NowTitle}" ToolTip="{Binding NowTitle}" FontSize="21" FontWeight="SemiBold"/>
+              <TextBlock x:Name="PanelArtist" Text="{Binding NowArtist}" ToolTip="{Binding NowArtist}" Style="{StaticResource Sub}" FontSize="15" Margin="0,3,0,0"/>
+            </StackPanel>
+          </DockPanel>
+          <StackPanel Grid.Row="3" Margin="3,0">
+            <Slider x:Name="PanelSeek" Value="{Binding Position,Mode=TwoWay}" Maximum="{Binding SeekMaximum}" IsEnabled="{Binding CanSeek}" SmallChange="3" LargeChange="10" ToolTip="Posição"/>
+            <DockPanel><TextBlock x:Name="PanelElapsed" Text="{Binding Elapsed}" Style="{StaticResource Sub}"/><TextBlock HorizontalAlignment="Right" x:Name="PanelTotal" Text="{Binding Total}" Style="{StaticResource Sub}"/></DockPanel>
+          </StackPanel>
+          <Grid Grid.Row="4" Margin="0,14,0,15">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button x:Name="PanelShuffle" Style="{StaticResource PlayerShuffle}"/>
+            <Button x:Name="PanelPrevious" Grid.Column="1" Style="{StaticResource Glyph}" FontSize="19" Content="&#xE892;" Command="{Binding Previous}" ToolTip="Anterior"/>
+            <Button x:Name="PanelPlay" Grid.Column="2" Style="{StaticResource Round}" FontFamily="{StaticResource Symbols}" FontSize="21" FontWeight="Normal" Padding="0" Width="50" Height="50" Command="{Binding PlayPause}" Content="{Binding PlayIcon}" ToolTip="Reproduzir ou pausar"/>
+            <Button x:Name="PanelNext" Grid.Column="3" Style="{StaticResource Glyph}" FontSize="19" Content="&#xE893;" Command="{Binding Next}" ToolTip="Próxima"/>
+            <Button x:Name="PanelRepeat" Grid.Column="4" Style="{StaticResource PlayerRepeat}"/>
+          </Grid>
+          <DockPanel Grid.Row="5">
+            <Button x:Name="PanelMute" Content="{Binding VolumeIcon}" Style="{StaticResource Glyph}" ToolTip="Silenciar ou restaurar volume" Command="{Binding Mute}" Margin="0,0,6,0"/>
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE995;" Margin="12,0,7,0"/>
+            <Slider x:Name="PanelVolume" Maximum="1" SmallChange=".05" LargeChange=".1" Value="{Binding Volume,Mode=TwoWay}" ToolTip="Volume"/>
+          </DockPanel>
+        </Grid>
+      </Border>
+      <Border x:Name="PageSpace" SizeChanged="PageSpaceSize" ClipToBounds="True">
+    <Grid x:Name="PageContent">
       <ScrollViewer Name="HomeScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding Page,Converter={StaticResource Match},ConverterParameter=Início}">
         <StackPanel>
           <Grid x:Name="Hero" Height="124" ClipToBounds="True">
@@ -120,9 +192,12 @@
                     <ComboBox x:Name="QualityPicker" Margin="0,5,0,0" Height="39" FontSize="16" ItemsSource="{Binding Choices}" SelectedValuePath="Value" SelectedValue="{Binding QualityValue,Mode=TwoWay}" IsEnabled="{Binding CanPickQuality}"/>
                   </StackPanel>
                   <StackPanel Grid.Column="2">
-                    <TextBlock Text="Salvar em" FontSize="16"/>
-                    <Button Height="39" Padding="16,0" HorizontalContentAlignment="Stretch" Margin="0,5,0,0" BorderBrush="#58796B" Background="#142821" FontSize="16" FontWeight="Normal" ToolTip="{Binding Destination}" Command="{Binding PickDestination}">
-                      <DockPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="20" Margin="0,0,14,0"/><TextBlock Text="{Binding Destination}"/></DockPanel>
+                    <TextBlock Text="{Binding DestinationLabel}" FontSize="16"/>
+                    <Button x:Name="DestinationButton" Height="39" Padding="10,0" HorizontalContentAlignment="Stretch" Margin="0,5,0,0" BorderBrush="#58796B" Background="#142821" FontSize="15" FontWeight="Normal" ToolTip="{Binding Destination}" Command="{Binding PickDestination}" AutomationProperties.Name="{Binding DestinationAction}">
+                      <DockPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="18" Margin="0,0,8,0"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding DestinationAction}" Foreground="{StaticResource Mint}" Margin="6,0,0,0"/>
+                        <TextBlock Text="{Binding Destination}" TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
                     </Button>
                   </StackPanel>
                   <Button Grid.Column="4" VerticalAlignment="Bottom" Style="{StaticResource Primary}" Height="42" FontSize="19" Padding="4,0" Command="{Binding Inspect}" ToolTip="Conferir o conteúdo antes de baixar">
@@ -321,15 +396,40 @@
                 <DockPanel><Button DockPanel.Dock="Right" Content="Limpar cache" Command="{Binding ClearCache}"/><TextBlock Text="{Binding Storage}" TextWrapping="Wrap" LineHeight="23" Style="{StaticResource Sub}" FontSize="14"/></DockPanel>
               </StackPanel>
             </Border>
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+              <StackPanel>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Histórico de versões ↗" Style="{StaticResource LinkButton}" Command="{Binding ReleaseHistory}"/>
+                  <TextBlock Text="Atualizações" Style="{StaticResource Section}"/>
+                </DockPanel>
+                <TextBlock Margin="0,12,0,12" Style="{StaticResource Sub}">
+                  <Run Text="Instalada  "/><Run Text="{Binding InstalledVersion,Mode=OneWay}" Foreground="{StaticResource Mint}"/>
+                  <Run Text="      Última estável  "/><Run Text="{Binding LatestVersion,Mode=OneWay}" Foreground="{StaticResource Mint}"/>
+                </TextBlock>
+                <CheckBox Content="Atualizar automaticamente" IsChecked="{Binding Automatic}"/>
+                <WrapPanel Margin="0,14,0,3">
+                  <Button Content="Verificar atualizações" Command="{Binding CheckVitra}" Margin="0,0,8,8"/>
+                  <Button Content="Baixar e instalar" Style="{StaticResource Primary}" Command="{Binding InstallVitra}" Margin="0,0,8,8" Visibility="{Binding Available,Converter={StaticResource Show}}"/>
+                  <Button Content="Restaurar versão anterior" Command="{Binding RestoreVitra}" Margin="0,0,0,8" Visibility="{Binding RestoreAvailable,Converter={StaticResource Show}}"/>
+                </WrapPanel>
+                <ProgressBar Height="6" Background="#28403C" Foreground="{StaticResource Mint}" BorderThickness="0" Margin="0,0,0,10"
+                  Value="{Binding UpdateProgress,Mode=OneWay}" IsIndeterminate="{Binding Measuring}" Visibility="{Binding Updating,Converter={StaticResource Show}}"/>
+                <TextBlock Text="{Binding UpdateText}" TextWrapping="Wrap" Foreground="{StaticResource Mint}"/>
+                <StackPanel Visibility="{Binding HasNews,Converter={StaticResource Show}}" Margin="0,12,0,0">
+                  <TextBlock Text="Novidades da versão" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding ReleaseNotes}" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
             <Border Style="{StaticResource Card}" Margin="0,14,0,8">
               <StackPanel>
-                <DockPanel><Button DockPanel.Dock="Right" Content="Licenças" Style="{StaticResource LinkButton}" Command="{Binding About}"/><TextBlock Text="Sobre o Vitra 2.0" Style="{StaticResource Section}"/></DockPanel>
+                <DockPanel><Button DockPanel.Dock="Right" Content="Licenças" Style="{StaticResource LinkButton}" Command="{Binding About}"/><TextBlock Text="Sobre o Vitra" Style="{StaticResource Section}"/></DockPanel>
                 <TextBlock Text="{Binding Versions}" Margin="0,9,0,9" TextWrapping="Wrap" Foreground="{StaticResource Mint}"/>
                 <TextBlock Text="{Binding Tools.YtStatus}" ToolTip="{Binding Tools.YtStatus}" Style="{StaticResource Sub}"/>
                 <TextBlock Text="{Binding Tools.FFStatus}" ToolTip="{Binding Tools.FFStatus}" Style="{StaticResource Sub}" Margin="0,4"/>
                 <TextBlock Text="{Binding Tools.ProbeStatus}" ToolTip="{Binding Tools.ProbeStatus}" Style="{StaticResource Sub}"/>
                 <WrapPanel Margin="0,13,0,0">
-                  <Button Content="Verificar atualizações" Command="{Binding CheckUpdates}" Margin="0,0,7,7"/>
+                  <Button Content="Verificar ferramentas" Command="{Binding CheckUpdates}" Margin="0,0,7,7"/>
                   <Button Command="{Binding Install}" CommandParameter="yt" Content="Atualizar yt-dlp" Margin="0,0,7,7"/>
                   <Button Command="{Binding Install}" CommandParameter="ff" Content="Atualizar FFmpeg e FFprobe" Margin="0,0,7,7"/>
                   <Button Command="{Binding Detect}" Style="{StaticResource Ghost}" Content="Detectar ferramentas" Margin="0,0,0,7"/>
@@ -345,45 +445,47 @@
         </ScrollViewer>
       </Grid>
     </Grid>
+      </Border>
+    </DockPanel>
     <Border Grid.Row="2" Grid.ColumnSpan="2" Height="92" Visibility="{Binding HasCurrent,Converter={StaticResource Show}}" Background="#0D1918" BorderBrush="#35524B" BorderThickness="0,1,0,0" Padding="21,0">
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="29*"/><ColumnDefinition Width="42*"/><ColumnDefinition Width="29*"/></Grid.ColumnDefinitions>
         <DockPanel Margin="0,0,17,0" VerticalAlignment="Center">
-          <Grid Width="62" Height="62" Margin="0,0,15,0">
-            <Border Background="#163C37" CornerRadius="9"><TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" Foreground="{StaticResource Mint}" FontSize="26"/></Border>
-            <ContentControl Content="{Binding Current}" ContentTemplate="{StaticResource Artwork}"/>
-          </Grid>
-          <Button DockPanel.Dock="Right" Command="{Binding Heart}" CommandParameter="{Binding Current}" ToolTip="Favoritar" Margin="6,0,0,0" Content="{Binding Current.Heart,FallbackValue=&#xEB51;}" FontSize="21">
-            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Glyph}"><Style.Triggers>
-              <DataTrigger Binding="{Binding Current.Favorite}" Value="True"><Setter Property="Foreground" Value="{StaticResource Mint}"/></DataTrigger>
-              <DataTrigger Binding="{Binding Current}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-            </Style.Triggers></Style></Button.Style>
-          </Button>
+          <ContentControl x:Name="BarArt" Width="62" Height="62" Margin="0,0,15,0" Content="{Binding Current}" ContentTemplate="{StaticResource PlayerArt}"/>
+          <Button x:Name="BarHeart" DockPanel.Dock="Right" Style="{StaticResource PlayerHeart}" Margin="6,0,0,0"/>
           <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding NowTitle}" ToolTip="{Binding NowTitle}" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="{Binding NowArtist}" Margin="0,2,0,0" Style="{StaticResource Sub}" FontSize="14"/></StackPanel>
         </DockPanel>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1,0,5">
-            <Button Content="&#xE8B1;" Command="{Binding ToggleShuffle}" ToolTip="Reprodução aleatória">
-              <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Glyph}"><Style.Triggers><DataTrigger Binding="{Binding Shuffle}" Value="True"><Setter Property="Foreground" Value="{StaticResource Mint}"/></DataTrigger></Style.Triggers></Style></Button.Style>
-            </Button>
-            <Button Margin="14,0,17,0" Style="{StaticResource Glyph}" Content="&#xE892;" Command="{Binding Previous}" ToolTip="Anterior"/>
+            <Button x:Name="BarShuffle" Style="{StaticResource PlayerShuffle}"/>
+            <Button x:Name="BarPrevious" Margin="14,0,17,0" Style="{StaticResource Glyph}" Content="&#xE892;" Command="{Binding Previous}" ToolTip="Anterior"/>
             <Button x:Name="PlayButton" Style="{StaticResource Round}" FontFamily="{StaticResource Symbols}" FontSize="17" FontWeight="Normal" Padding="0" Width="40" Height="40" Command="{Binding PlayPause}" Content="{Binding PlayIcon}" ToolTip="Reproduzir ou pausar"/>
-            <Button Margin="17,0,14,0" Style="{StaticResource Glyph}" Content="&#xE893;" Command="{Binding Next}" ToolTip="Próxima"/>
-            <Button Content="{Binding RepeatIcon}" ToolTip="{Binding RepeatHint}" Command="{Binding ToggleRepeat}">
-              <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Glyph}"><Style.Triggers><DataTrigger Binding="{Binding Repeating}" Value="True"><Setter Property="Foreground" Value="{StaticResource Mint}"/></DataTrigger></Style.Triggers></Style></Button.Style>
-            </Button>
+            <Button x:Name="BarNext" Margin="17,0,14,0" Style="{StaticResource Glyph}" Content="&#xE893;" Command="{Binding Next}" ToolTip="Próxima"/>
+            <Button x:Name="BarRepeat" Style="{StaticResource PlayerRepeat}"/>
           </StackPanel>
           <DockPanel>
-            <TextBlock Text="{Binding Elapsed}" FontSize="13" Margin="0,0,14,0"/>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" FontSize="13" Margin="14,0,0,0"/>
+            <TextBlock x:Name="BarElapsed" Text="{Binding Elapsed}" FontSize="13" Margin="0,0,14,0"/>
+            <TextBlock DockPanel.Dock="Right" x:Name="BarTotal" Text="{Binding Total}" FontSize="13" Margin="14,0,0,0"/>
             <Slider x:Name="Seek" Value="{Binding Position,Mode=TwoWay}" Maximum="{Binding SeekMaximum}" IsEnabled="{Binding CanSeek}" SmallChange="3" LargeChange="10" ToolTip="Posição"/>
           </DockPanel>
         </StackPanel>
-        <DockPanel Grid.Column="2" Margin="24,0,0,0" MaxWidth="230" HorizontalAlignment="Stretch">
+        <Grid Grid.Column="2" Margin="14,0,0,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="999*" MaxWidth="315"/></Grid.ColumnDefinitions>
+          <DockPanel Grid.Column="1">
           <Button Content="&#xE90B;" Style="{StaticResource Glyph}" ToolTip="Fila de reprodução" Command="{Binding ShowQueue}" Margin="0,0,10,0"/>
-          <Button Content="{Binding VolumeIcon}" Style="{StaticResource Glyph}" ToolTip="Silenciar ou restaurar volume" Command="{Binding Mute}" Margin="0,0,9,0"/>
-          <Slider Maximum="1" SmallChange=".05" LargeChange=".1" Value="{Binding Volume,Mode=TwoWay}" ToolTip="Volume"/>
-        </DockPanel>
+          <Button x:Name="BarMute" Content="{Binding VolumeIcon}" Style="{StaticResource Glyph}" ToolTip="Silenciar ou restaurar volume" Command="{Binding Mute}" Margin="0,0,9,0"/>
+          <Button x:Name="PanelToggle" DockPanel.Dock="Right" Margin="15,0,0,0" Command="{Binding TogglePanel}"
+                  ToolTip="{Binding PanelHint}" AutomationProperties.Name="{Binding PanelHint}">
+            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Glyph}">
+              <Style.Triggers><DataTrigger Binding="{Binding PanelOpen}" Value="True"><Setter Property="Foreground" Value="{StaticResource Mint}"/></DataTrigger></Style.Triggers>
+            </Style></Button.Style>
+            <Border Width="19" Height="19" CornerRadius="3" BorderThickness="1.6" BorderBrush="{Binding Foreground,ElementName=PanelToggle}">
+              <Border Height="1.6" Width="13" VerticalAlignment="Center" Background="{Binding Foreground,ElementName=PanelToggle}"/>
+            </Border>
+          </Button>
+          <Slider x:Name="BarVolume" Maximum="1" SmallChange=".05" LargeChange=".1" Value="{Binding Volume,Mode=TwoWay}" ToolTip="Volume"/>
+          </DockPanel>
+        </Grid>
       </Grid>
     </Border>
 
@@ -426,7 +528,12 @@
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,14">
-            <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Command="{Binding CloseOverlay}" ToolTip="Fechar" Content="&#xE8BB;"/>
+            <Button DockPanel.Dock="Right" Command="{Binding CloseOverlay}" ToolTip="Fechar" Content="&#xE8BB;">
+              <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Glyph}"><Style.Triggers>
+                <DataTrigger Binding="{Binding Overlay}" Value="Guia"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+              </Style.Triggers></Style></Button.Style>
+            </Button>
+            <TextBlock Text="{Binding GuideProgress}" Foreground="{StaticResource Mint}" FontWeight="SemiBold" FontSize="14" Visibility="{Binding Overlay,Converter={StaticResource Match},ConverterParameter=Guia}"/>
             <TextBlock Text="Licenças" Style="{StaticResource Section}" Visibility="{Binding Overlay,Converter={StaticResource Match},ConverterParameter=Licenças}"/>
             <TextBlock Text="{Binding ChosenVideo.Title}" Style="{StaticResource Section}" Visibility="{Binding Overlay,Converter={StaticResource Match},ConverterParameter=Vídeo}"/>
             <TextBlock Text="{Binding PreviewTitle}" Style="{StaticResource Section}" Visibility="{Binding Overlay,Converter={StaticResource Match},ConverterParameter=Prévia}"/>
@@ -434,6 +541,25 @@
             <TextBlock Text="Adicionar à playlist" Style="{StaticResource Section}" Visibility="{Binding Overlay,Converter={StaticResource Match},ConverterParameter=Adicionar}"/>
             <TextBlock Text="{Binding ToAdd.Title}" Style="{StaticResource Section}" Visibility="{Binding Overlay,Converter={StaticResource Match},ConverterParameter=Opções}"/>
           </DockPanel>
+          <StackPanel Grid.Row="1" Visibility="{Binding Overlay,Converter={StaticResource Match},ConverterParameter=Guia}">
+            <TextBlock Text="{Binding GuideTitle}" Style="{StaticResource Section}"/>
+            <TextBlock Text="{Binding GuideText}" TextWrapping="Wrap" Foreground="#BED2CA" Margin="0,8,0,10" LineHeight="24"/>
+            <StackPanel Visibility="{Binding GuideFolders,Converter={StaticResource Show}}">
+              <DockPanel Margin="0,10,0,0">
+                <Button DockPanel.Dock="Right" Width="240" Command="{Binding PickFolder}" Content="Escolher pasta de músicas"/>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock Text="Músicas" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Sub}" Text="{Binding Folder}" ToolTip="{Binding Folder}"/></StackPanel>
+              </DockPanel>
+              <DockPanel Margin="0,12,0,0">
+                <Button DockPanel.Dock="Right" Width="240" Command="{Binding PickVideoFolder}" Content="Escolher pasta de vídeos"/>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock Text="Vídeos" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Sub}" Text="{Binding VideoFolder}" ToolTip="{Binding VideoFolder}"/></StackPanel>
+              </DockPanel>
+            </StackPanel>
+            <Border Background="{StaticResource Line}" Height="1" Margin="0,22,0,16"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="GuideBackButton" Content="Voltar" Command="{Binding GuideBack}" Margin="0,0,12,0"/>
+              <Button x:Name="GuideNextButton" Content="{Binding NextText}" Command="{Binding GuideNext}" Style="{StaticResource Primary}" MinWidth="126"/>
+            </StackPanel>
+          </StackPanel>
           <StackPanel Grid.Row="1" Visibility="{Binding Overlay,Converter={StaticResource Match},ConverterParameter=Vídeo}">
             <Button Style="{StaticResource Ghost}" Content="Reproduzir do início" Command="{Binding RestartVideo}" CommandParameter="{Binding ChosenVideo}"/>
             <Button Style="{StaticResource Ghost}" Content="Mostrar no Explorador" Command="{Binding RevealVideo}" CommandParameter="{Binding ChosenVideo}"/>
@@ -495,6 +621,7 @@
       <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{StaticResource Mint}"/><Style.Triggers><DataTrigger Binding="{Binding IsError}" Value="True"><Setter Property="BorderBrush" Value="#FF8C89"/></DataTrigger></Style.Triggers></Style></Border.Style>
       <DockPanel Margin="13,5,5,5">
         <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Command="{Binding Dismiss}" Content="&#xE711;" Margin="8,0,0,0"/>
+        <Button DockPanel.Dock="Right" x:Name="FixFolderButton" Style="{StaticResource LinkButton}" Margin="12,0,0,0" Command="{Binding FixFolder}" Content="Escolher pasta" Visibility="{Binding HasFolderWarning,Converter={StaticResource Show}}"/>
         <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Margin="2,4,0,4"/>
       </DockPanel>
     </Border>

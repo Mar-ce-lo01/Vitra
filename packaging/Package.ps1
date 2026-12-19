@@ -8,16 +8,17 @@ $dist=New-Item -ItemType Directory -Force -Path 'dist'
 & .\packaging\PrepareTools.ps1
 $files=@('SoundFlow\bin\Release\Vitra.exe','SoundFlow\bin\Release\Vitra.exe.config','README.md','LICENCAS.md','TESTES.md')
 Copy-Item -LiteralPath $files -Destination $payload.FullName
+& .\packaging\Update.ps1 -AppFolder $payload.FullName -Output $dist.FullName -Stage $stage.FullName
 $tools=New-Item -ItemType Directory -Path "$payload\tools"
 foreach($name in @('ffmpeg.exe','ffprobe.exe','yt-dlp.exe','ffmpeg-LICENSE.txt','ffmpeg-README.txt','yt-LICENSE.txt','yt-THIRD_PARTY_LICENSES.txt')){
     Copy-Item -LiteralPath "SoundFlow\bin\Release\tools\$name" -Destination $tools.FullName
 }
 $options=@('/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+',"/r:$fx\WPF\WindowsBase.dll","/r:$fx\WPF\PresentationFramework.dll","/r:$fx\WPF\PresentationCore.dll",'/r:System.Xaml.dll','/r:System.Windows.Forms.dll','/r:Microsoft.CSharp.dll','/r:System.IO.Compression.dll','/win32icon:SoundFlow\Assets\Vitra.ico','/win32manifest:SoundFlow\app.manifest')
-& "$fx\csc.exe" @options /define:UNINSTALL "/out:$payload\Desinstalar.exe" packaging\Setup.cs
+& "$fx\csc.exe" @options /define:UNINSTALL "/out:$payload\Desinstalar.exe" /r:System.Web.Extensions.dll /resource:packaging\Removal.xaml,Removal.xaml SoundFlow\Version.cs packaging\Setup.cs packaging\Removal.cs packaging\RemovalData.cs
 if ($LASTEXITCODE) { throw 'Falha na compilacao do desinstalador.' }
 $zip=Join-Path $stage.FullName 'Vitra.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($payload.FullName,$zip)
-& "$fx\csc.exe" @options "/resource:$zip,Vitra.zip" /resource:packaging\Setup.xaml,Setup.xaml "/out:$stage\Vitra-Setup-x64.exe" packaging\Setup.cs
+& "$fx\csc.exe" @options "/resource:$zip,Vitra.zip" /resource:packaging\Setup.xaml,Setup.xaml "/out:$stage\Vitra-Setup-x64.exe" /r:System.Web.Extensions.dll /resource:packaging\Removal.xaml,Removal.xaml SoundFlow\Version.cs packaging\Setup.cs packaging\Removal.cs packaging\RemovalData.cs
 if($LASTEXITCODE) {throw 'Falha na compilacao do instalador.'}
 if(Test-Path -LiteralPath '.build\distribuicao-anterior\SoundFlow.exe') {
     Copy-Item -LiteralPath '.build\distribuicao-anterior\SoundFlow.exe' -Destination "$stage\anterior.exe"
@@ -63,5 +64,8 @@ foreach ($entry in @('SoundFlow','tests','packaging','build.ps1','README.md','RE
 }
 [IO.Compression.ZipFile]::CreateFromDirectory($src.FullName,"$stage\Vitra-fonte.zip")
 Copy-Item -LiteralPath "$stage\Vitra-fonte.zip" -Destination $dist.FullName
-Get-ChildItem -LiteralPath $dist.FullName -File -Recurse | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object FullName | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName).Hash + '  ' + $_.FullName.Substring($dist.FullName.Length+1) } | Set-Content -Encoding ASCII -LiteralPath "$dist\SHA256SUMS.txt"
-Get-ChildItem -LiteralPath $dist.FullName | Select-Object Name,Length
+$outputs=@('Vitra-Setup-x64.exe','Vitra-Portable-x64.zip','Vitra-fonte.zip','Vitra-Update-x64.zip')
+$outputs+=@($files | ForEach-Object { Split-Path -Leaf $_ })
+$outputs+=@(Get-ChildItem -LiteralPath $tools.FullName -File | ForEach-Object { 'tools\'+$_.Name })
+$outputs | Sort-Object | ForEach-Object { (Get-FileHash -LiteralPath "$dist\$_").Hash + '  ' + $_ } | Set-Content -Encoding ASCII -LiteralPath "$dist\SHA256SUMS.txt"
+$outputs | ForEach-Object { Get-Item -LiteralPath "$dist\$_" } | Select-Object Name,Length
